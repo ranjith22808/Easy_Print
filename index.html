@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easy Whatsapp Print 2.1.1</title>
+    <link rel="manifest" id="pwa-manifest">
+    <script async src="https://docs.opencv.org/4.x/opencv.js" type="text/javascript" onload="onOpenCvReady();"></script>
+    <!-- Add PDF.js library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <style>
+        :root { --panel-bg: #2d2d2d; --accent: #27ae60; --text: #eee; --btn-blue: #3498db; --btn-orange: #e67e22; }
+        body { font-family: 'Segoe UI', sans-serif; background: #1a1a1a; color: var(--text); margin: 0; padding: 0; overflow: hidden; }
+        .wrapper { display: grid; grid-template-columns: 200px 1fr 280px; height: 100vh; gap: 8px; padding: 8px; box-sizing: border-box; }
+        .panel { background: var(--panel-bg); border-radius: 10px; padding: 12px; overflow-y: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.3); border: 1px solid #444; }
+        .instr-list { text-align: left; padding: 0; list-style: none; font-size: 11px; line-height: 1.5; }
+        .instr-list li { margin-bottom: 12px; border-left: 2px solid var(--accent); padding-left: 8px; }
+        .instr-list b { color: var(--accent); display: block; font-size: 12px; text-transform: uppercase; margin-bottom: 2px; }
+        .main-view { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; background: #000; border: 1px solid #333; position: relative; overflow: auto; }
+        .canvas-container { position: relative; margin: auto; padding: 10px; }
+        canvas { max-width: 95%; max-height: 80vh; cursor: crosshair; display: block; box-shadow: 0 0 20px rgba(0,255,0,0.1); }
+        .status-bar { position: sticky; top: 0; background: rgba(0,0,0,0.85); width: 100%; padding: 6px; color: #f1c40f; font-weight: bold; font-size: 11px; z-index: 10; text-align: center; border-bottom: 1px solid #444; }
+        .slider-box { background: #383838; padding: 6px 10px; border-radius: 6px; margin-bottom: 6px; text-align: left; }
+        .label-row { display: flex; justify-content: space-between; font-size: 10px; color: #bbb; font-weight: bold; }
+        .input-group { display: flex; align-items: center; gap: 4px; }
+        input[type="range"] { flex-grow: 1; cursor: pointer; height: 15px; }
+        .step-btn { background: #555; color: white; border: none; width: 22px; height: 22px; cursor: pointer; border-radius: 3px; font-weight: bold; font-size: 14px; }
+        .step-btn:hover { background: #666; }
+        .step-btn:active { background: #444; }
+        .action-btn { width: 100%; padding: 8px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-bottom: 5px; transition: 0.1s; font-size: 12px; }
+        .btn-blue { background: var(--btn-blue); color: white; }
+        .btn-orange { background: var(--btn-orange); color: white; }
+        .btn-green { background: var(--accent); color: white; border: 1px solid #fff; }
+        .btn-purple { background: #9b59b6; color: white; }
+        .btn-red { background: #c0392b; color: white; }
+        .queue-mini { font-size: 11px; border-top: 1px solid #555; padding-top: 8px; margin-top: 8px; }
+        .q-img { width: 60px; height: 40px; border: 1px solid var(--accent); margin: 2px; border-radius: 3px; object-fit: cover; }
+        
+        .tool-toggle { display: flex; gap: 5px; margin: 10px 0; background: #383838; padding: 5px; border-radius: 8px; }
+        .tool-btn { flex: 1; background: #444; color: white; border: none; padding: 8px; border-radius: 5px; cursor: pointer; font-size: 11px; text-align: center; }
+        .tool-btn.active { background: var(--accent); box-shadow: 0 0 10px rgba(39, 174, 96, 0.5); }
+        
+        .crop-presets { display: flex; gap: 5px; margin: 10px 0; flex-wrap: wrap; }
+        .crop-preset-btn { background: #444; color: white; border: 1px solid #666; padding: 8px 5px; border-radius: 4px; cursor: pointer; font-size: 11px; flex: 1; text-align: center; }
+        .crop-preset-btn.active { background: #e67e22; border-color: white; }
+        
+        .orientation-buttons { display: flex; gap: 5px; margin: 10px 0; }
+        .orient-btn { flex: 1; background: #444; color: white; border: 1px solid #666; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 11px; text-align: center; }
+        .orient-btn.active { background: #3498db; border-color: white; }
+        
+        .file-type-toggle { display: flex; gap: 5px; margin-bottom: 5px; }
+        .file-type-btn { flex: 1; background: #444; color: white; border: none; padding: 5px; border-radius: 4px; cursor: pointer; font-size: 11px; }
+        .file-type-btn.active { background: var(--accent); }
+        
+        .crop-info { font-size: 10px; color: #888; margin-top: 5px; text-align: center; }
+        .section-title { color: var(--accent); font-size: 12px; margin: 10px 0 5px 0; border-bottom: 1px solid #444; padding-bottom: 3px; }
+        
+        /* Reset button style */
+        .reset-doc-btn { background: #e67e22; color: white; font-weight: bold; }
+        
+        /* Size options styling */
+        .size-options { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; background: #383838; padding: 10px; border-radius: 6px; }
+        .size-option { display: flex; align-items: center; gap: 8px; }
+        .size-option input[type="radio"] { width: 16px; height: 16px; cursor: pointer; }
+        .size-option label { font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+        .id-badge { background: #27ae60; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 5px; }
+        .dimension { color: #888; font-size: 10px; margin-left: 5px; }
+        
+        .layout-options { margin-top: 10px; padding-top: 10px; border-top: 1px solid #555; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <div class="panel">
+        <h3 style="color:var(--accent); margin: 0 0 15px 0; font-size: 16px; border-bottom: 1px solid #444; padding-bottom: 5px;">Help Guide v2.1.1</h3>
+        <ul class="instr-list">
+            <li><b>1. Load Photo/PDF</b><p>Upload a photo or PDF of the ID/document sent via Whatsapp.</p></li>
+            <li><b>2. Choose Tool</b><p>Toggle between Perspective (corner fix) and Crop modes.</p></li>
+            <li><b>3. Set Orientation</b><p>Use Portrait/Landscape buttons for document orientation.</p></li>
+            <li><b>4. Adjust Image</b><p>Use Rotate (°) slider for live rotation. Adjust Zoom, Brightness, Contrast.</p></li>
+            <li><b>5. Apply Scan</b><p>Click <b>B&W</b> (for Xerox style) or <b>Color</b> (for Original color).</p></li>
+            <li><b>6. Dual-Side ID</b><p>Click <b>'Add Current'</b>. Upload back side, repeat steps, Add again.</p></li>
+            <li><b>7. Print Layout</b><p>Select ID orientation and layout. Prints from top-center.</p></li>
+        </ul>
+        <div style="font-size: 10px; color: #666; margin-top: 30px; text-align: center;">RK Pro Scanner v2.1.1</div>
+    </div>
+
+    <div class="panel main-view">
+        <div class="status-bar" id="status">OpenCV System Initializing...</div>
+        <div class="canvas-container" id="canvasBox"><canvas id="canvas"></canvas></div>
+        <div style="margin: 10px; display: flex; gap: 8px;">
+             <button class="action-btn btn-purple" style="width:100px; padding: 5px;" onclick="saveImage('png')">Save PNG</button>
+             <button class="action-btn btn-purple" style="width:100px; padding: 5px;" onclick="saveImage('jpeg')">Save JPG</button>
+        </div>
+    </div>
+
+    <div class="panel">
+        <!-- File upload section -->
+        <div class="file-type-toggle">
+            <button class="file-type-btn active" onclick="setFileType('image')">📷 Image</button>
+            <button class="file-type-btn" onclick="setFileType('pdf')">📄 PDF</button>
+        </div>
+        <input type="file" id="fileInput" hidden accept="image/*,application/pdf">
+        <button class="action-btn btn-blue" onclick="document.getElementById('fileInput').click()">📁 1. Upload File</button>
+        
+        <!-- Reset to Original Button -->
+        <button class="action-btn reset-doc-btn" onclick="resetToFreshUpload()">↺ Reset to Fresh Upload</button>
+        
+        <!-- Tool Toggle -->
+        <div class="section-title">🛠️ TOOL MODE</div>
+        <div class="tool-toggle">
+            <button class="tool-btn active" onclick="setToolMode('perspective')" id="tool-perspective">📐 Perspective</button>
+            <button class="tool-btn" onclick="setToolMode('crop')" id="tool-crop">✂️ Crop</button>
+        </div>
+        
+        <!-- Crop Presets -->
+        <div id="cropPresetsContainer" style="display: none;">
+            <div class="section-title">📏 CROP PRESETS</div>
+            <div class="crop-presets">
+                <button class="crop-preset-btn active" onclick="setCropPreset('free')" id="crop-free">🆓 Free</button>
+                <button class="crop-preset-btn" onclick="setCropPreset('a4')" id="crop-a4">📄 A4</button>
+                <button class="crop-preset-btn" onclick="setCropPreset('id')" id="crop-id">🪪 ID Card</button>
+            </div>
+            <button class="action-btn btn-orange" style="font-size:11px; padding:5px;" onclick="applyCrop()">✅ Apply Crop</button>
+            <div class="crop-info" id="cropInfo">Click and drag to draw crop area</div>
+        </div>
+        
+        <!-- Orientation -->
+        <div class="section-title">🔄 DOCUMENT ORIENTATION</div>
+        <div class="orientation-buttons">
+            <button class="orient-btn active" onclick="setOrientation('portrait')" id="orient-portrait">📱 Portrait</button>
+            <button class="orient-btn" onclick="setOrientation('landscape')" id="orient-landscape">💻 Landscape</button>
+        </div>
+        
+        <button class="action-btn btn-red" onclick="resetSelection()">🔄 Reset Points</button>
+
+        <!-- ROTATE SLIDER -->
+        <div class="slider-box">
+            <div class="label-row"><span>Rotate</span><span id="rotVal">0°</span></div>
+            <div class="input-group">
+                <button class="step-btn" onclick="rotateValue(-1)">−</button>
+                <input type="range" id="rotateSlider" min="-180" max="180" value="0" step="1">
+                <button class="step-btn" onclick="rotateValue(1)">+</button>
+            </div>
+        </div>
+        
+        <!-- ZOOM SLIDER -->
+        <div class="slider-box">
+            <div class="label-row"><span>Zoom</span><span id="zoomVal">100%</span></div>
+            <div class="input-group">
+                <button class="step-btn" onclick="zoomValue(-5)">−</button>
+                <input type="range" id="zoomSlider" min="10" max="300" value="100" step="1">
+                <button class="step-btn" onclick="zoomValue(5)">+</button>
+            </div>
+        </div>
+        
+        <!-- BRIGHTNESS SLIDER -->
+        <div class="slider-box">
+            <div class="label-row"><span>Brightness</span><span id="brightVal">0</span></div>
+            <div class="input-group">
+                <button class="step-btn" onclick="brightnessValue(-5)">−</button>
+                <input type="range" id="brightSlider" min="-100" max="100" value="0" step="1">
+                <button class="step-btn" onclick="brightnessValue(5)">+</button>
+            </div>
+        </div>
+        
+        <!-- CONTRAST SLIDER -->
+        <div class="slider-box">
+            <div class="label-row"><span>Contrast</span><span id="contrastVal">1.0</span></div>
+            <div class="input-group">
+                <button class="step-btn" onclick="contrastValue(-0.1)">−</button>
+                <input type="range" id="contrastSlider" min="0.5" max="3.0" step="0.1" value="1.0">
+                <button class="step-btn" onclick="contrastValue(0.1)">+</button>
+            </div>
+        </div>
+        
+        <!-- SHARPNESS SLIDER -->
+        <div class="slider-box">
+            <div class="label-row"><span>Sharpness</span><span id="sharpVal">0</span></div>
+            <div class="input-group">
+                <button class="step-btn" onclick="sharpnessValue(-0.5)">−</button>
+                <input type="range" id="sharpSlider" min="0" max="5" step="0.5" value="0">
+                <button class="step-btn" onclick="sharpnessValue(0.5)">+</button>
+            </div>
+        </div>
+
+        <button class="action-btn btn-orange" onclick="processBW()">📄 B&W Scan</button>
+        <button class="action-btn btn-orange" onclick="processColor()">🎨 Color Scan</button>
+        <button class="action-btn btn-blue" onclick="backToNormal()">↩️ Back to Normal</button>
+
+        <div class="queue-mini">
+            <strong>Page Management v2.1.1</strong>
+            <div id="queueList" style="margin: 5px 0;"></div>
+            
+            <!-- Size Selection with Vertical/Horizontal ID options -->
+            <div class="size-options">
+                <div class="size-option">
+                    <input type="radio" name="pSize" value="id-vertical" id="size-id-vertical" checked>
+                    <label for="size-id-vertical">
+                        <span>📱 ID Card (Vertical)</span>
+                        <span class="id-badge">85.6mm × 54mm</span>
+                    </label>
+                </div>
+                <div class="size-option">
+                    <input type="radio" name="pSize" value="id-horizontal" id="size-id-horizontal">
+                    <label for="size-id-horizontal">
+                        <span>💻 ID Card (Horizontal)</span>
+                        <span class="id-badge">85.6mm × 54mm</span>
+                    </label>
+                </div>
+                <div class="size-option">
+                    <input type="radio" name="pSize" value="a4" id="size-a4">
+                    <label for="size-a4">📄 A4 Document</label>
+                </div>
+            </div>
+            
+            <!-- Layout Options (shown only for ID cards) -->
+            <div class="layout-options" id="layoutOptions">
+                <div>Layout:</div>
+                <div style="display: flex; gap: 15px; margin-top: 5px; flex-wrap: wrap;">
+                    <div>
+                        <input type="radio" name="pLayout" value="single" id="layout-single" checked>
+                        <label for="layout-single">🟢 Single</label>
+                    </div>
+                    <div>
+                        <input type="radio" name="pLayout" value="side" id="layout-side">
+                        <label for="layout-side">↔️ Side by Side</label>
+                    </div>
+                    <div>
+                        <input type="radio" name="pLayout" value="stack" id="layout-stack">
+                        <label for="layout-stack">↕️ Stacked</label>
+                    </div>
+                    <div>
+                        <input type="radio" name="pLayout" value="grid" id="layout-grid">
+                        <label for="layout-grid">🔲 Grid (4)</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="margin-top: 10px;">
+                <div>Paper Orientation:</div>
+                <div style="display: flex; gap: 15px; margin-top: 5px;">
+                    <div>
+                        <input type="radio" name="printOrient" value="portrait" id="print-portrait" checked>
+                        <label for="print-portrait">📱 Portrait</label>
+                    </div>
+                    <div>
+                        <input type="radio" name="printOrient" value="landscape" id="print-landscape">
+                        <label for="print-landscape">💻 Landscape</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="id-orientation-hint" id="orientationHint"></div>
+            <div class="print-size-info" id="printSizeInfo"></div>
+            
+            <button class="action-btn btn-blue" style="font-size:11px; margin-top: 10px;" onclick="addToQueue()">➕ Add Current Side</button>
+            <button class="action-btn" style="font-size:11px; background:#555;" onclick="clearQueue()">🗑️ Clear Queue</button>
+            <button class="action-btn btn-green" style="height:45px; font-size:15px;" onclick="generatePrintSheet()">🖨️ PRINT PAGE</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Initialize PDF.js with correct worker
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    
+    let img = new Image();
+    let canvas = document.getElementById('canvas');
+    let ctx = canvas.getContext('2d');
+    let points = [];
+    let draggingPoint = -1;
+    let rotation = 0;
+    let zoom = 1;
+    let currentMode = 'normal';
+    let printQueue = [];
+    
+    // Store the base image for re-scanning (after perspective/crop)
+    let baseImageForScan = null;
+    
+    // Store FRESH UPLOAD data for reset functionality ONLY
+    let freshUploadImage = null;
+    let freshUploadWidth = 1600;
+    let freshUploadHeight = 0;
+    
+    // Tool mode
+    let toolMode = 'perspective';
+    
+    // Crop variables
+    let cropPreset = 'free';
+    let isCropping = false;
+    let cropStart = {x:0, y:0};
+    let cropEnd = {x:0, y:0};
+    let showCropRect = false;
+    
+    // PDF variables
+    let fileType = 'image';
+    let pdfDoc = null;
+    let pdfPageNum = 1;
+
+    // Standard ID card dimensions in pixels at 300 DPI
+    const ID_WIDTH_MM = 85.6; // ISO/IEC 7810 ID-1 size (credit card)
+    const ID_HEIGHT_MM = 54;
+    const DPI = 300;
+    const ID_WIDTH_PX = Math.round(ID_WIDTH_MM * (DPI / 25.4)); // ~1011 pixels
+    const ID_HEIGHT_PX = Math.round(ID_HEIGHT_MM * (DPI / 25.4)); // ~638 pixels
+
+    // Top margin for printing (in pixels)
+    const TOP_MARGIN = 100;
+
+    function onOpenCvReady() { 
+        document.getElementById('status').innerText = "✅ SYSTEM ONLINE v2.1.1"; 
+    }
+
+    // ===== UPDATE ORIENTATION HINT =====
+    function updateOrientationHint() {
+        let hint = document.getElementById('orientationHint');
+        let sizeInfo = document.getElementById('printSizeInfo');
+        let sizeSelected = document.querySelector('input[name="pSize"]:checked').value;
+        
+        if (sizeSelected === 'id-vertical') {
+            sizeInfo.innerText = `Vertical ID: ${ID_WIDTH_MM}mm wide × ${ID_HEIGHT_MM}mm tall`;
+            hint.innerText = "📱 Best with Portrait paper orientation - Prints from top";
+        } else if (sizeSelected === 'id-horizontal') {
+            sizeInfo.innerText = `Horizontal ID: ${ID_WIDTH_MM}mm wide × ${ID_HEIGHT_MM}mm tall`;
+            hint.innerText = "💻 Best with Landscape paper orientation - Prints from top";
+        } else {
+            sizeInfo.innerText = "A4 Document";
+            hint.innerText = "";
+        }
+    }
+
+    // ===== RESET TO FRESH UPLOAD =====
+    function resetToFreshUpload() {
+        if (!freshUploadImage) {
+            alert("No document uploaded yet!");
+            return;
+        }
+        
+        // Restore fresh upload image
+        img = freshUploadImage;
+        baseImageForScan = freshUploadImage;
+        
+        // Reset canvas to fresh upload dimensions
+        canvas.width = freshUploadWidth;
+        canvas.height = freshUploadHeight;
+        
+        // Reset all adjustments
+        rotation = 0;
+        zoom = 1;
+        currentMode = 'normal';
+        
+        // Reset all sliders to default
+        document.getElementById('rotateSlider').value = 0;
+        document.getElementById('zoomSlider').value = 100;
+        document.getElementById('brightSlider').value = 0;
+        document.getElementById('contrastSlider').value = 1.0;
+        document.getElementById('sharpSlider').value = 0;
+        
+        // Update display values
+        document.getElementById('rotVal').innerText = '0°';
+        document.getElementById('zoomVal').innerText = '100%';
+        document.getElementById('brightVal').innerText = '0';
+        document.getElementById('contrastVal').innerText = '1.0';
+        document.getElementById('sharpVal').innerText = '0';
+        
+        // Reset perspective points to corners
+        points = [
+            {x: 150, y: 150},
+            {x: canvas.width-150, y: 150},
+            {x: canvas.width-150, y: canvas.height-150},
+            {x: 150, y: canvas.height-150}
+        ];
+        
+        showCropRect = false;
+        
+        // Redraw
+        draw();
+        
+        document.getElementById('status').innerText = "✅ Reset to fresh upload";
+    }
+
+    // ===== SIMPLE SLIDER FUNCTIONS =====
+    function rotateValue(delta) {
+        let slider = document.getElementById('rotateSlider');
+        let newVal = parseInt(slider.value) + delta;
+        if (newVal >= -180 && newVal <= 180) {
+            slider.value = newVal;
+            rotation = newVal;
+            document.getElementById('rotVal').innerText = newVal + '°';
+            draw();
+        }
+    }
+
+    function zoomValue(delta) {
+        let slider = document.getElementById('zoomSlider');
+        let newVal = parseInt(slider.value) + delta;
+        if (newVal >= 10 && newVal <= 300) {
+            slider.value = newVal;
+            zoom = newVal / 100;
+            document.getElementById('zoomVal').innerText = newVal + '%';
+            draw();
+        }
+    }
+
+    function brightnessValue(delta) {
+        let slider = document.getElementById('brightSlider');
+        let newVal = parseInt(slider.value) + delta;
+        if (newVal >= -100 && newVal <= 100) {
+            slider.value = newVal;
+            document.getElementById('brightVal').innerText = newVal;
+            if (currentMode !== 'normal') {
+                applyFiltersToCurrentScan();
+            }
+        }
+    }
+
+    function contrastValue(delta) {
+        let slider = document.getElementById('contrastSlider');
+        let newVal = parseFloat((parseFloat(slider.value) + delta).toFixed(1));
+        if (newVal >= 0.5 && newVal <= 3.0) {
+            slider.value = newVal;
+            document.getElementById('contrastVal').innerText = newVal.toFixed(1);
+            if (currentMode !== 'normal') {
+                applyFiltersToCurrentScan();
+            }
+        }
+    }
+
+    function sharpnessValue(delta) {
+        let slider = document.getElementById('sharpSlider');
+        let newVal = parseFloat((parseFloat(slider.value) + delta).toFixed(1));
+        if (newVal >= 0 && newVal <= 5) {
+            slider.value = newVal;
+            document.getElementById('sharpVal').innerText = newVal.toFixed(1);
+            if (currentMode !== 'normal') {
+                applyFiltersToCurrentScan();
+            }
+        }
+    }
+
+    // ===== APPLY FILTERS TO CURRENT SCAN =====
+    function applyFiltersToCurrentScan() {
+        if (!baseImageForScan) return;
+        
+        // Create a temporary canvas with the base image
+        let tempCanvas = document.createElement('canvas');
+        tempCanvas.width = canvas.width;
+        tempCanvas.height = canvas.height;
+        let tempCtx = tempCanvas.getContext('2d');
+        tempCtx.drawImage(baseImageForScan, 0, 0, canvas.width, canvas.height);
+        
+        // Apply filters
+        let src = cv.imread(tempCanvas);
+        let dst = new cv.Mat();
+        src.copyTo(dst);
+        
+        // Apply brightness/contrast
+        let b = parseInt(document.getElementById('brightSlider').value);
+        let c = parseFloat(document.getElementById('contrastSlider').value);
+        dst.convertTo(dst, -1, c, b);
+        
+        // Apply B&W if needed
+        if (currentMode === 'bw') {
+            cv.cvtColor(dst, dst, cv.COLOR_RGBA2GRAY, 0);
+            cv.adaptiveThreshold(dst, dst, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 21, 15);
+        }
+        
+        // Apply sharpness
+        let s = parseFloat(document.getElementById('sharpSlider').value);
+        if (s > 0) {
+            let kernel = cv.matFromArray(3, 3, cv.CV_32F, [0, -s, 0, -s, 1 + 4 * s, -s, 0, -s, 0]);
+            cv.filter2D(dst, dst, cv.CV_8U, kernel);
+            kernel.delete();
+        }
+        
+        cv.imshow('canvas', dst);
+        
+        // Clean up
+        src.delete();
+        dst.delete();
+    }
+
+    // ===== SLIDER INPUT HANDLERS =====
+    document.getElementById('rotateSlider').addEventListener('input', function() {
+        rotation = parseInt(this.value);
+        document.getElementById('rotVal').innerText = this.value + '°';
+        draw();
+    });
+    
+    document.getElementById('zoomSlider').addEventListener('input', function() {
+        zoom = parseInt(this.value) / 100;
+        document.getElementById('zoomVal').innerText = this.value + '%';
+        draw();
+    });
+    
+    document.getElementById('brightSlider').addEventListener('input', function() {
+        document.getElementById('brightVal').innerText = this.value;
+        if (currentMode !== 'normal') {
+            applyFiltersToCurrentScan();
+        }
+    });
+    
+    document.getElementById('contrastSlider').addEventListener('input', function() {
+        document.getElementById('contrastVal').innerText = parseFloat(this.value).toFixed(1);
+        if (currentMode !== 'normal') {
+            applyFiltersToCurrentScan();
+        }
+    });
+    
+    document.getElementById('sharpSlider').addEventListener('input', function() {
+        document.getElementById('sharpVal').innerText = parseFloat(this.value).toFixed(1);
+        if (currentMode !== 'normal') {
+            applyFiltersToCurrentScan();
+        }
+    });
+
+    // ===== MOUSE WHEEL =====
+    document.getElementById('rotateSlider').addEventListener('wheel', function(e) {
+        e.preventDefault();
+        rotateValue(e.deltaY > 0 ? -1 : 1);
+    });
+    
+    document.getElementById('zoomSlider').addEventListener('wheel', function(e) {
+        e.preventDefault();
+        zoomValue(e.deltaY > 0 ? -5 : 5);
+    });
+    
+    document.getElementById('brightSlider').addEventListener('wheel', function(e) {
+        e.preventDefault();
+        brightnessValue(e.deltaY > 0 ? -5 : 5);
+    });
+    
+    document.getElementById('contrastSlider').addEventListener('wheel', function(e) {
+        e.preventDefault();
+        contrastValue(e.deltaY > 0 ? -0.1 : 0.1);
+    });
+    
+    document.getElementById('sharpSlider').addEventListener('wheel', function(e) {
+        e.preventDefault();
+        sharpnessValue(e.deltaY > 0 ? -0.5 : 0.5);
+    });
+
+    // ===== SCAN FUNCTIONS =====
+    function processBW() {
+        if (!img || !img.src) {
+            alert("Please upload an image first!");
+            return;
+        }
+        currentMode = 'bw';
+        performScan('bw');
+    }
+    
+    function processColor() {
+        if (!img || !img.src) {
+            alert("Please upload an image first!");
+            return;
+        }
+        currentMode = 'color';
+        performScan('color');
+    }
+    
+    function performScan(mode) {
+        // Create a temporary canvas with the current image
+        let tempCanvas = document.createElement('canvas');
+        tempCanvas.width = canvas.width;
+        tempCanvas.height = canvas.height;
+        let tempCtx = tempCanvas.getContext('2d');
+        tempCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        
+        // Apply perspective transformation FIRST
+        let src = cv.imread(tempCanvas);
+        let dst = new cv.Mat();
+        
+        // Define source points (user's corner adjustments)
+        let sc = cv.matFromArray(4, 1, cv.CV_32FC2, [
+            points[0].x, points[0].y,
+            points[1].x, points[1].y,
+            points[2].x, points[2].y,
+            points[3].x, points[3].y
+        ]);
+        
+        // Calculate the bounding rectangle of the source points to determine output size
+        let minX = Math.min(points[0].x, points[1].x, points[2].x, points[3].x);
+        let maxX = Math.max(points[0].x, points[1].x, points[2].x, points[3].x);
+        let minY = Math.min(points[0].y, points[1].y, points[2].y, points[3].y);
+        let maxY = Math.max(points[0].y, points[1].y, points[2].y, points[3].y);
+        
+        let cropWidth = maxX - minX;
+        let cropHeight = maxY - minY;
+        
+        // Define destination points (rectangle that matches the source bounding box)
+        let dc = cv.matFromArray(4, 1, cv.CV_32FC2, [
+            0, 0,
+            cropWidth, 0,
+            cropWidth, cropHeight,
+            0, cropHeight
+        ]);
+        
+        // Get perspective transform matrix
+        let M = cv.getPerspectiveTransform(sc, dc);
+        
+        // Apply perspective warp to the cropped size
+        cv.warpPerspective(src, dst, M, new cv.Size(cropWidth, cropHeight));
+        
+        // Now apply brightness/contrast
+        let b = parseInt(document.getElementById('brightSlider').value);
+        let c = parseFloat(document.getElementById('contrastSlider').value);
+        dst.convertTo(dst, -1, c, b);
+        
+        // Apply B&W if needed
+        if (mode === 'bw') {
+            cv.cvtColor(dst, dst, cv.COLOR_RGBA2GRAY, 0);
+            cv.adaptiveThreshold(dst, dst, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 21, 15);
+        }
+        
+        // Apply sharpness
+        let s = parseFloat(document.getElementById('sharpSlider').value);
+        if (s > 0) {
+            let kernel = cv.matFromArray(3, 3, cv.CV_32F, [0, -s, 0, -s, 1 + 4 * s, -s, 0, -s, 0]);
+            cv.filter2D(dst, dst, cv.CV_8U, kernel);
+            kernel.delete();
+        }
+        
+        // Update canvas size to match the perspective-corrected image
+        canvas.width = cropWidth;
+        canvas.height = cropHeight;
+        
+        cv.imshow('canvas', dst);
+        
+        // Store this perspective-corrected image as base for filter adjustments
+        let baseCanvas = document.createElement('canvas');
+        baseCanvas.width = canvas.width;
+        baseCanvas.height = canvas.height;
+        let baseCtx = baseCanvas.getContext('2d');
+        baseCtx.drawImage(canvas, 0, 0, canvas.width, canvas.height);
+        
+        baseImageForScan = new Image();
+        baseImageForScan.src = baseCanvas.toDataURL();
+        
+        // Update img to the new corrected image
+        let newImg = new Image();
+        newImg.src = canvas.toDataURL();
+        newImg.onload = () => {
+            img = newImg;
+        };
+        
+        // Clean up
+        src.delete();
+        dst.delete();
+        M.delete();
+        sc.delete();
+        dc.delete();
+        
+        document.getElementById('status').innerText = `✅ ${mode.toUpperCase()} scan complete (perspective applied)`;
+    }
+    
+    function backToNormal() {
+        if (!img || !img.src) return;
+        currentMode = 'normal';
+        draw();
+        document.getElementById('status').innerText = "↩️ Back to normal mode";
+    }
+
+    function draw() {
+        if(!img || !img.src) return;
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.save();
+        ctx.translate(canvas.width/2, canvas.height/2);
+        ctx.rotate(rotation * Math.PI/180);
+        ctx.scale(zoom, zoom);
+        ctx.drawImage(img, -canvas.width/2, -canvas.height/2, canvas.width, canvas.height);
+        ctx.restore();
+
+        // Draw perspective points
+        if(currentMode === 'normal' && toolMode === 'perspective' && points.length === 4){ 
+            ctx.strokeStyle = "#0f0"; 
+            ctx.lineWidth = 4; 
+            ctx.beginPath(); 
+            ctx.moveTo(points[0].x, points[0].y); 
+            points.forEach(p => ctx.lineTo(p.x, p.y)); 
+            ctx.closePath(); 
+            ctx.stroke();
+            
+            points.forEach((p, i) => {
+                ctx.fillStyle = i === 0 ? "#ff0" : "#0f0"; 
+                ctx.beginPath(); 
+                ctx.arc(p.x, p.y, 20, 0, Math.PI*2); 
+                ctx.fill();
+                ctx.strokeStyle = "#fff";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+        }
+
+        // Draw crop rectangle
+        if (showCropRect && currentMode === 'normal' && toolMode === 'crop') {
+            ctx.strokeStyle = "#FFD700";
+            ctx.lineWidth = 3;
+            ctx.setLineDash([10, 10]);
+            ctx.strokeRect(
+                Math.min(cropStart.x, cropEnd.x),
+                Math.min(cropStart.y, cropEnd.y),
+                Math.abs(cropEnd.x - cropStart.x),
+                Math.abs(cropEnd.y - cropStart.y)
+            );
+            ctx.setLineDash([]);
+        }
+    }
+
+    // ===== FILE UPLOAD =====
+    document.getElementById('fileInput').onchange = async (e) => {
+        const file = e.target.files[0]; 
+        if (!file) return;
+        
+        document.getElementById('status').innerText = "📂 Loading file...";
+        
+        if (fileType === 'image') {
+            const reader = new FileReader();
+            reader.onload = (ev) => { 
+                // Create fresh upload image object (for reset only)
+                freshUploadImage = new Image();
+                freshUploadImage.onload = function() {
+                    canvas.width = 1600;
+                    canvas.height = freshUploadImage.height * (1600 / freshUploadImage.width);
+                    freshUploadWidth = canvas.width;
+                    freshUploadHeight = canvas.height;
+                    
+                    // Set current image to fresh upload
+                    img = freshUploadImage;
+                    baseImageForScan = freshUploadImage;
+                    
+                    resetSelection();
+                    document.getElementById('status').innerText = "✅ Image loaded successfully";
+                };
+                freshUploadImage.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            // Handle PDF upload
+            try {
+                const reader = new FileReader();
+                reader.onload = async (ev) => {
+                    const typedarray = new Uint8Array(ev.target.result);
+                    pdfDoc = await pdfjsLib.getDocument(typedarray).promise;
+                    document.getElementById('status').innerText = `📄 PDF loaded (${pdfDoc.numPages} pages)`;
+                    renderPDFPage(1);
+                };
+                reader.readAsArrayBuffer(file);
+            } catch (error) {
+                console.error('PDF loading error:', error);
+                document.getElementById('status').innerText = "❌ Error loading PDF";
+                alert('Error loading PDF. Please try another file.');
+            }
+        }
+    };
+
+    async function renderPDFPage(pageNum) {
+        try {
+            const page = await pdfDoc.getPage(pageNum);
+            
+            // Set scale to fit width 1600
+            const viewport = page.getViewport({ scale: 1.0 });
+            const scale = 1600 / viewport.width;
+            const scaledViewport = page.getViewport({ scale: scale });
+            
+            canvas.width = 1600;
+            canvas.height = scaledViewport.height;
+            freshUploadWidth = canvas.width;
+            freshUploadHeight = canvas.height;
+            
+            const renderContext = {
+                canvasContext: ctx,
+                viewport: scaledViewport
+            };
+            
+            await page.render(renderContext).promise;
+            
+            // Create fresh upload image from canvas (for reset)
+            freshUploadImage = new Image();
+            freshUploadImage.src = canvas.toDataURL();
+            freshUploadImage.onload = () => {
+                img = freshUploadImage;
+                baseImageForScan = freshUploadImage;
+                resetSelection();
+                document.getElementById('status').innerText = "✅ PDF page rendered";
+            };
+        } catch (error) {
+            console.error('PDF rendering error:', error);
+            document.getElementById('status').innerText = "❌ Error rendering PDF";
+        }
+    }
+
+    function resetSelection() {
+        if (!img || !img.src) return;
+        
+        points = [
+            {x: 150, y: 150},
+            {x: canvas.width-150, y: 150},
+            {x: canvas.width-150, y: canvas.height-150},
+            {x: 150, y: canvas.height-150}
+        ];
+        currentMode = 'normal'; 
+        rotation = 0; 
+        zoom = 1;
+        
+        document.getElementById('rotateSlider').value = 0; 
+        document.getElementById('zoomSlider').value = 100;
+        document.getElementById('brightSlider').value = 0; 
+        document.getElementById('contrastSlider').value = 1.0;
+        document.getElementById('sharpSlider').value = 0;
+        
+        document.getElementById('rotVal').innerText = '0°';
+        document.getElementById('zoomVal').innerText = '100%';
+        document.getElementById('brightVal').innerText = '0';
+        document.getElementById('contrastVal').innerText = '1.0';
+        document.getElementById('sharpVal').innerText = '0';
+        
+        draw();
+    }
+
+    // ===== MOUSE EVENTS =====
+    canvas.onmousedown = (e) => {
+        if (currentMode !== 'normal') return;
+        
+        const r = canvas.getBoundingClientRect();
+        const mx = (e.clientX - r.left) * (canvas.width / r.width);
+        const my = (e.clientY - r.top) * (canvas.height / r.height);
+
+        if (toolMode === 'crop') {
+            isCropping = true;
+            cropStart = {x: mx, y: my};
+            cropEnd = {x: mx, y: my};
+            showCropRect = true;
+        } else {
+            if (points.length === 4) {
+                draggingPoint = points.findIndex(p => Math.hypot(p.x - mx, p.y - my) < 30);
+            }
+        }
+    };
+
+    canvas.onmousemove = (e) => {
+        if (currentMode !== 'normal') return;
+        
+        const r = canvas.getBoundingClientRect();
+        const mx = (e.clientX - r.left) * (canvas.width / r.width);
+        const my = (e.clientY - r.top) * (canvas.height / r.height);
+
+        if (isCropping && toolMode === 'crop') {
+            cropEnd = {x: mx, y: my};
+            draw();
+        } else if (draggingPoint !== -1 && points.length === 4) {
+            points[draggingPoint].x = mx;
+            points[draggingPoint].y = my;
+            draw();
+        }
+    };
+
+    canvas.onmouseup = () => {
+        if (currentMode !== 'normal') return;
+        isCropping = false;
+        draggingPoint = -1;
+    };
+
+    // ===== OTHER FUNCTIONS =====
+    function setToolMode(mode) {
+        toolMode = mode;
+        document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('tool-' + mode).classList.add('active');
+        document.getElementById('cropPresetsContainer').style.display = mode === 'crop' ? 'block' : 'none';
+        draw();
+    }
+
+    function setCropPreset(preset) {
+        cropPreset = preset;
+        document.querySelectorAll('.crop-preset-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('crop-' + preset).classList.add('active');
+        
+        if (!img || !img.src) return;
+        
+        if (preset === 'a4') {
+            let a4Ratio = 1.414;
+            let cropWidth = canvas.width * 0.7;
+            let cropHeight = cropWidth * a4Ratio;
+            cropStart = {x: (canvas.width - cropWidth)/2, y: (canvas.height - cropHeight)/2};
+            cropEnd = {x: cropStart.x + cropWidth, y: cropStart.y + cropHeight};
+            document.getElementById('cropInfo').innerText = 'A4 crop area ready';
+            showCropRect = true;
+            draw();
+        } else if (preset === 'id') {
+            let idRatio = 1.586;
+            let cropWidth = canvas.width * 0.4;
+            let cropHeight = cropWidth * idRatio;
+            cropStart = {x: (canvas.width - cropWidth)/2, y: (canvas.height - cropHeight)/2};
+            cropEnd = {x: cropStart.x + cropWidth, y: cropStart.y + cropHeight};
+            document.getElementById('cropInfo').innerText = 'ID card crop area ready';
+            showCropRect = true;
+            draw();
+        } else {
+            document.getElementById('cropInfo').innerText = 'Click and drag to draw free crop area';
+            showCropRect = false;
+            draw();
+        }
+    }
+
+    function applyCrop() {
+        if (!showCropRect || !img || !img.src) return;
+        
+        let x = Math.min(cropStart.x, cropEnd.x);
+        let y = Math.min(cropStart.y, cropEnd.y);
+        let w = Math.abs(cropEnd.x - cropStart.x);
+        let h = Math.abs(cropEnd.y - cropStart.y);
+        
+        if (w < 20 || h < 20) return alert("Crop area too small");
+        
+        let tempCanvas = document.createElement('canvas');
+        tempCanvas.width = w;
+        tempCanvas.height = h;
+        let tempCtx = tempCanvas.getContext('2d');
+        tempCtx.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+        
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+        
+        let croppedImg = new Image();
+        croppedImg.src = canvas.toDataURL();
+        croppedImg.onload = () => {
+            img = croppedImg;
+            baseImageForScan = croppedImg;
+            points = [
+                {x: 30, y: 30},
+                {x: canvas.width-30, y: 30},
+                {x: canvas.width-30, y: canvas.height-30},
+                {x: 30, y: canvas.height-30}
+            ];
+            showCropRect = false;
+            draw();
+        };
+    }
+
+    function addToQueue() { 
+        if (currentMode === 'normal') return alert("Scan first!"); 
+        printQueue.push(canvas.toDataURL("image/png")); 
+        updateQueueUI(); 
+        updateOrientationHint();
+        document.getElementById('status').innerText = `✅ Added to queue (${printQueue.length} items)`;
+    }
+    
+    function clearQueue() { 
+        printQueue = []; 
+        updateQueueUI(); 
+        document.getElementById('orientationHint').innerText = "";
+        document.getElementById('printSizeInfo').innerText = "";
+        document.getElementById('status').innerText = "🗑️ Queue cleared";
+    }
+    
+    function updateQueueUI() { 
+        document.getElementById('queueList').innerHTML = printQueue.map(src => `<img src="${src}" class="q-img">`).join(''); 
+    }
+
+    function generatePrintSheet() {
+        if (printQueue.length === 0 && currentMode === 'normal') return alert("Add scanned pages to queue first!");
+        
+        const sizeSelected = document.querySelector('input[name="pSize"]:checked').value;
+        const layout = document.querySelector('input[name="pLayout"]:checked')?.value || 'single';
+        const printOrient = document.querySelector('input[name="printOrient"]:checked').value;
+        
+        const fCan = document.createElement('canvas'); 
+        const fctx = fCan.getContext('2d');
+        
+        // Set canvas dimensions based on paper orientation at 300 DPI
+        if (printOrient === 'portrait') {
+            fCan.width = 2480; // 8.27" * 300 = 2481 (A4 width)
+            fCan.height = 3508; // 11.69" * 300 = 3507 (A4 height)
+        } else {
+            fCan.width = 3508;
+            fCan.height = 2480;
+        }
+        
+        fctx.fillStyle = "white"; 
+        fctx.fillRect(0, 0, fCan.width, fCan.height);
+        
+        let imagesToPrint = printQueue.length > 0 ? printQueue : [canvas.toDataURL("image/png")];
+        let loaded = 0;
+        
+        imagesToPrint.forEach((src, idx) => {
+            const pI = new Image();
+            pI.onload = () => {
+                let w, h;
+                let px, py;
+                
+                if (sizeSelected === 'id-vertical' || sizeSelected === 'id-horizontal') {
+                    // ID card - print at actual size
+                    if (sizeSelected === 'id-vertical') {
+                        // Vertical ID: taller than wide
+                        w = ID_HEIGHT_PX; // 54mm becomes width
+                        h = ID_WIDTH_PX;   // 85.6mm becomes height
+                    } else {
+                        // Horizontal ID: wider than tall
+                        w = ID_WIDTH_PX;   // 85.6mm width
+                        h = ID_HEIGHT_PX;  // 54mm height
+                    }
+                    
+                    // Maintain aspect ratio of the actual image
+                    if (pI.width > pI.height) {
+                        // Source image is horizontal
+                        let scale = h / pI.height;
+                        w = Math.round(pI.width * scale);
+                    } else {
+                        // Source image is vertical
+                        let scale = w / pI.width;
+                        h = Math.round(pI.height * scale);
+                    }
+                    
+                    // Calculate position based on layout - START FROM TOP
+                    const spacing = 50;
+                    
+                    switch(layout) {
+                        case 'single':
+                            px = (fCan.width - w) / 2;
+                            py = TOP_MARGIN;
+                            break;
+                            
+                        case 'side':
+                            if (imagesToPrint.length === 2) {
+                                let totalWidth = w * 2 + spacing;
+                                let startX = (fCan.width - totalWidth) / 2;
+                                px = startX + idx * (w + spacing);
+                                py = TOP_MARGIN;
+                            } else {
+                                px = TOP_MARGIN + idx * (w + spacing);
+                                py = TOP_MARGIN;
+                            }
+                            break;
+                            
+                        case 'stack':
+                            if (imagesToPrint.length === 2) {
+                                px = (fCan.width - w) / 2;
+                                py = TOP_MARGIN + idx * (h + spacing);
+                            } else {
+                                px = (fCan.width - w) / 2;
+                                py = TOP_MARGIN + idx * (h + spacing);
+                            }
+                            break;
+                            
+                        case 'grid':
+                            let cols = 2;
+                            let gridSpacing = 40;
+                            let col = idx % cols;
+                            let row = Math.floor(idx / cols);
+                            
+                            let totalWidth = cols * w + (cols - 1) * gridSpacing;
+                            let startX = (fCan.width - totalWidth) / 2;
+                            
+                            px = startX + col * (w + gridSpacing);
+                            py = TOP_MARGIN + row * (h + gridSpacing);
+                            break;
+                    }
+                } else {
+                    // A4 document - scale to fit page with margins
+                    let maxWidth = fCan.width - 200;
+                    let maxHeight = fCan.height - 200;
+                    
+                    let scale = Math.min(maxWidth / pI.width, maxHeight / pI.height);
+                    w = Math.round(pI.width * scale);
+                    h = Math.round(pI.height * scale);
+                    
+                    px = (fCan.width - w) / 2;
+                    py = TOP_MARGIN + idx * (h + 40);
+                    
+                    // Check if we need to go to next column
+                    if (py + h > fCan.height - 100 && idx < imagesToPrint.length - 1) {
+                        // Start new column
+                        px = (fCan.width - w) / 2 + w + 50;
+                        py = TOP_MARGIN;
+                    }
+                }
+                
+                fctx.drawImage(pI, px, py, w, h);
+                
+                if (++loaded === imagesToPrint.length) {
+                    const dataUrl = fCan.toDataURL("image/png");
+                    let frame = document.createElement('iframe');
+                    frame.style.display = 'none';
+                    document.body.appendChild(frame);
+                    frame.contentDocument.write(`
+                        <html>
+                            <head>
+                                <style>
+                                    @media print {
+                                        body { margin: 0; }
+                                        img { width: 100%; height: 100%; object-fit: contain; }
+                                    }
+                                </style>
+                            </head>
+                            <body>
+                                <img src="${dataUrl}" style="width:100%;" onload="window.print();">
+                            </body>
+                        </html>
+                    `);
+                    frame.contentDocument.close();
+                    setTimeout(() => document.body.removeChild(frame), 3000);
+                }
+            };
+            pI.src = src;
+        });
+    }
+
+    function saveImage(f) {
+        if (currentMode === 'normal') return alert("Scan first!");
+        const link = document.createElement('a'); 
+        link.download = 'RK_Scan.' + (f === 'jpeg' ? 'jpg' : 'png');
+        link.href = canvas.toDataURL(f === 'jpeg' ? 'image/jpeg' : 'image/png', 0.9); 
+        link.click();
+        document.getElementById('status').innerText = `✅ Image saved as ${f.toUpperCase()}`;
+    }
+
+    function setFileType(type) {
+        fileType = type;
+        document.querySelectorAll('.file-type-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('fileInput').accept = type === 'image' ? 'image/*' : 'application/pdf';
+        document.getElementById('status').innerText = `📁 Ready to upload ${type.toUpperCase()}`;
+    }
+
+    function setOrientation(orient) {
+        document.querySelectorAll('.orient-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('orient-' + orient).classList.add('active');
+    }
+
+    // Add event listeners for size selection
+    document.querySelectorAll('input[name="pSize"]').forEach(radio => {
+        radio.addEventListener('change', updateOrientationHint);
+    });
+</script>
+</body>
+</html>
